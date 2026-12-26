@@ -44,7 +44,14 @@ from kornia.core.utils import _autocast_disabled, _reconcile_under_autocast, is_
 from kornia.geometry.boxes import Boxes
 from kornia.geometry.keypoints import Keypoints
 
-from .ops import BoxSequentialOps, InputSequentialOps, KeypointSequentialOps, MaskSequentialOps, _validate_extra_args
+from .ops import (
+    BoxSequentialOps,
+    InputSequentialOps,
+    KeypointSequentialOps,
+    MaskSequentialOps,
+    _copy_mosaic_params,
+    _validate_extra_args,
+)
 from .params import ParamItem
 
 __all__ = ["BasicSequentialBase", "ImageSequentialBase", "SequentialBase"]
@@ -518,12 +525,14 @@ class ImageSequentialBase(SequentialBase):
         """
         self.clear_state()
 
+        fresh = params is None
         if params is None:
             inp = input
             _, out_shape = self.autofill_dim(inp, dim_range=(2, 4))
             params = self.forward_parameters(out_shape)
 
-        input = self.transform_inputs(input, params=params, extra_args=extra_args)
+        call_params = _copy_mosaic_params(self, params, True) if fresh and not is_exporting() else params
+        input = self.transform_inputs(input, params=call_params, extra_args=extra_args)
 
         if not is_exporting():
             self._params = params

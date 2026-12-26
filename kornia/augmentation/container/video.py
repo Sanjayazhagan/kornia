@@ -35,6 +35,7 @@ from kornia.core.utils import is_exporting
 from kornia.geometry.boxes import Boxes, VideoBoxes
 from kornia.geometry.keypoints import Keypoints, VideoKeypoints
 
+from .ops import _copy_mosaic_params
 from .params import ParamItem
 
 __all__ = ["VideoSequential"]
@@ -608,11 +609,13 @@ class VideoSequential(ImageSequential):
         if len(input.shape) != 5:
             _raise_input_rank_error(input.shape, "(" + ", ".join(self.data_format) + ")")
 
+        fresh = params is None
         if params is None:
             self._params = self.forward_parameters(input.shape)
             params = self._params
 
-        output = self.transform_inputs(input, params, extra_args=extra_args)
+        call_params = _copy_mosaic_params(self, params, True) if fresh and not is_exporting() else params
+        output = self.transform_inputs(input, call_params, extra_args=extra_args)
         if not is_exporting():
             self._params = params
         return output

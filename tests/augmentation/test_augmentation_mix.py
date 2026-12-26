@@ -34,6 +34,7 @@ from kornia.augmentation import (
     RandomRotation,
     RandomTransplantation,
     RandomTransplantation3D,
+    VideoSequential,
 )
 from kornia.geometry.bbox import infer_bbox_shape
 from kornia.geometry.boxes import Boxes
@@ -958,6 +959,19 @@ class TestRandomMosaic(BaseTester):
         assert out_image.shape[-2:] == (6, 6)
         self.assert_close(out_boxes, expected)
         self.assert_close(aug(boxes, params=aug._params, data_keys=["bbox_xyxy_edge"]), expected)
+
+    @pytest.mark.parametrize("container", [ImageSequential, VideoSequential])
+    @pytest.mark.parametrize("size, resized", [(8, 4), (4, 8)])
+    def test_boxes_alone_after_a_standalone_container_that_resizes(self, container, size, resized, device, dtype):
+        shape = (1, 1, 1, size, size) if container is VideoSequential else (1, 1, size, size)
+        image = torch.rand(shape, device=device, dtype=dtype)
+        boxes = Boxes.from_tensor(torch.tensor([[[2.0, 2.0, 8.0, 8.0]]], device=device, dtype=dtype), mode="xyxy")
+        aug = container(nn.Upsample(size=(resized, resized)), RandomMosaic((6, 6), p=0.0))
+        end = 6.0 if resized == 8 else 8.0
+        expected = torch.tensor([[[2.0, 2.0, end, end]]], device=device, dtype=dtype)
+
+        assert aug(image).shape[-2:] == (6, 6)
+        self.assert_close(aug.transform_boxes(boxes, aug._params).to_tensor("xyxy"), expected)
 
     @pytest.mark.parametrize("sequential", [False, True])
     @pytest.mark.parametrize(
