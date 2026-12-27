@@ -973,6 +973,18 @@ class TestRandomMosaic(BaseTester):
         assert aug(image).shape[-2:] == (6, 6)
         self.assert_close(aug.transform_boxes(boxes, aug._params).to_tensor("xyxy"), expected)
 
+    @pytest.mark.parametrize("outer", [ImageSequential, AugmentationSequential])
+    def test_replaying_a_nested_container_leaves_the_outer_draw_alone(self, outer, device, dtype):
+        inner = AugmentationSequential(RandomMosaic((6, 6), p=0.0), data_keys=["input"])
+        aug = outer(inner)
+        aug(torch.rand(1, 1, 8, 8, device=device, dtype=dtype))
+        inner.transform_inputs(torch.rand(1, 1, 6, 6, device=device, dtype=dtype), params=inner._params)
+
+        boxes = Boxes.from_tensor(torch.tensor([[[2.0, 2.0, 8.0, 8.0]]], device=device, dtype=dtype), mode="xyxy")
+        expected = torch.tensor([[[2.0, 2.0, 6.0, 6.0]]], device=device, dtype=dtype)
+        for container in (aug, inner):
+            self.assert_close(container.transform_boxes(boxes, container._params).to_tensor("xyxy"), expected)
+
     @pytest.mark.parametrize("sequential", [False, True])
     @pytest.mark.parametrize(
         "size, expected",

@@ -49,6 +49,7 @@ from .ops import (
     InputSequentialOps,
     _copy_mosaic_params,
     _filter_child_options,
+    _MosaicParams,
     _remember_repeated_draws,
     _validate_extra_args,
 )
@@ -790,6 +791,9 @@ class AugmentationSequential(TransformMatrixMinIn, ImageSequential):
                     # masks, the completed draw is authoritative for both the parent and the inner cache.
                     # The source tree has no temporary matrices from repeated-draw dispatch.
                     child._params = updated
+            elif isinstance(data, _MosaicParams):
+                # The wrapper writes to the draw of the running call, so a stored copy must not keep it.
+                updated = dict(data)
             else:
                 continue
             if updated is not data:
